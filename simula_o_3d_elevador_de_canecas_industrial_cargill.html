@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulação 3D — Elevador de Canecas Industrial | Cargill</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1118;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        .glass-dark {
+            background: rgba(12, 20, 31, 0.80);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.65);
+        }
+        .hotspot-pin {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            transition: transform 0.2s ease, opacity 0.25s ease;
+            cursor: pointer;
+        }
+        .hotspot-pin:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            z-index: 8;
+        }
+        .pulse-ring {
+            animation: pulseRing 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.85); opacity: 0.9; }
+            70% { transform: scale(1.7); opacity: 0; }
+            100% { transform: scale(1.7); opacity: 0; }
+        }
+        /* Barra de rolagem discreta no card técnico */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 99px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 99px;
+        }
+    </style>
+
+    <!-- Importmap para Three.js r160 e Addons (OrbitControls + Post-Processing Bokeh/DOF) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+
+    <!-- Container WebGL -->
+    <div id="canvas-container"></div>
+
+    <!-- Camada de Pins/Etiquetas 3D projetadas na tela -->
+    <div id="hotspots-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Cabeçalho Superior -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pointer-events-none">
+        <div class="glass-dark rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 pointer-events-auto flex items-center gap-3.5 border-l-4 border-l-emerald-500">
+            <!-- Emblema Industrial Cargill -->
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-green-800 flex items-center justify-center shadow-inner border border-emerald-400/30 shrink-0">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        Cargill • Unidade de Grãos
+                    </span>
+                    <span class="text-[11px] text-slate-400 hidden md:inline">Inspeção Técnica 3D</span>
+                </div>
+                <h1 class="text-base sm:text-xl font-extrabold text-white tracking-tight mt-0.5">
+                    Elevador de Canecas <span class="text-amber-400 font-semibold text-sm sm:text-base">(Transporte Vertical)</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- Botão de Visão Geral & Toggle de Etiquetas -->
+        <div class="pointer-events-auto flex items-center gap-2 self-end sm:self-auto">
+            <button id="btn-toggle-pins" class="glass-dark hover:bg-slate-800/90 active:scale-95 text-slate-200 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2">
+                <span id="pin-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span>Marcadores</span>
+            </button>
+            <button id="btn-overview" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-lg shadow-emerald-950/50 transition-all flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+                <span>Visão Geral</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Painel Lateral Direito: Explicação Técnica ao Clicar no Componente -->
+    <aside id="info-panel" class="fixed right-3 sm:right-5 top-24 sm:top-24 z-20 w-[calc(100vw-1.5rem)] sm:w-96 glass-dark rounded-2xl p-5 text-white transition-all duration-300 translate-x-[120%] opacity-0 pointer-events-auto max-h-[calc(100vh-11.5rem)] overflow-y-auto custom-scroll border-t-4 border-t-amber-400">
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
+            <div>
+                <span id="comp-tag" class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Componente Selecionado</span>
+                <h2 id="comp-title" class="text-xl font-extrabold text-white mt-0.5 leading-snug">Cabeça do Elevador</h2>
+                <p id="comp-subtitle" class="text-xs text-slate-400">Head Section • Seção Superior</p>
+            </div>
+            <button id="btn-close-panel" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition-colors" title="Fechar e voltar à visão geral">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="mt-3.5 space-y-3.5 text-sm">
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">O que é e Função Principal</h3>
+                <p id="comp-what" class="text-slate-200 leading-relaxed text-[13px]"></p>
+            </div>
+
+            <div class="bg-white/5 rounded-xl p-3 border border-white/10">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">Como Funciona na Operação</h3>
+                <p id="comp-how" class="text-slate-300 leading-relaxed text-[13px]"></p>
+            </div>
+
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1.5">Especificações & Inspeção</h3>
+                <ul id="comp-specs" class="space-y-1.5 text-xs text-slate-300"></ul>
+            </div>
+        </div>
+
+        <!-- Navegação Rápida entre Componentes dentro do Card -->
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+            <button id="btn-prev-comp" class="flex-1 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-all">
+                ← Anterior
+            </button>
+            <button id="btn-next-comp" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition-all">
+                Próximo →
+            </button>
+        </div>
+    </aside>
+
+    <!-- Barra Inferior: Seletor de Componentes & Controle de Operação -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none flex flex-col items-center gap-2">
+        <div class="glass-dark rounded-2xl p-2.5 sm:px-4 sm:py-3 pointer-events-auto w-full max-w-5xl flex flex-col lg:flex-row items-center justify-between gap-2.5">
+            
+            <!-- Botões dos Componentes (da Foto 1 + Motoredutor) -->
+            <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button data-comp="cabeca" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    1. Cabeça do Elevador
+                </button>
+                <button data-comp="motoredutor" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    2. Motoredutor
+                </button>
+                <button data-comp="descarga" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    3. Calha de Descarga
+                </button>
+                <button data-comp="canecas" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    4. Canecas
+                </button>
+                <button data-comp="alimentacao" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    5. Calha de Alimentação
+                </button>
+                <button data-comp="pe" class="comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all">
+                    6. Pé do Elevador
+                </button>
+            </div>
+
+            <!-- Controle de Velocidade da Correia -->
+            <div class="flex items-center gap-1.5 shrink-0 border-t lg:border-t-0 pt-2 lg:pt-0 border-white/10 w-full lg:w-auto justify-center">
+                <span class="text-[11px] font-semibold text-slate-400 mr-1">Operação:</span>
+                <button data-speed="0" class="speed-btn bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all">
+                    Pausar
+                </button>
+                <button data-speed="0.45" class="speed-btn bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all">
+                    Lento
+                </button>
+                <button data-speed="1.0" class="speed-btn active-speed bg-emerald-500 text-slate-950 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all">
+                    Normal
+                </button>
+                <button data-speed="1.75" class="speed-btn bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all">
+                    Alta Cap.
+                </button>
+            </div>
+
+        </div>
+        <p class="text-[11px] text-slate-300/80 bg-slate-950/60 px-3 py-0.5 rounded-full backdrop-blur-sm hidden sm:block">
+            Clique diretamente sobre qualquer parte do elevador para dar zoom e inspecionar • Arraste para girar • Scroll para zoom manual
+        </p>
+    </footer>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+        import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+        // =========================================================================
+        // 1. DADOS TÉCNICOS DOS COMPONENTES (BASEADOS NAS IMAGENS DE REFERÊNCIA)
+        // =========================================================================
+        const COMPONENTS_DATA = {
+            cabeca: {
+                id: 'cabeca',
+                order: 0,
+                title: 'Cabeça do Elevador',
+                subtitle: 'Head Section • Coroamento Superior',
+                what: 'É o módulo superior semicircular em chapa de aço galvanizado parafusada que aloja o tambor motriz (polia de acionamento) e direciona o fluxo dos grãos após atingirem o ponto máximo de elevação.',
+                how: 'Conforme as canecas contornam o tambor motriz em alta velocidade periférica, a força centrífuga projeta os grãos para fora das caçambas contra o capuz curvo interno, guiando-os diretamente para a calha de descarga sem retorno pelo duto.',
+                specs: [
+                    'Construção em aço galvanizado reforçado com flanges parafusados',
+                    'Revestimento interno anti-desgaste (UHMW / chapa de sacrifício)',
+                    'Janelas laterais de inspeção e alívio de explosão (norma ATEX/NFPA)',
+                    'Tambor motriz emborrachado para máxima aderência da correia'
+                ],
+                pinPos: new THREE.Vector3(-0.95, 7.65, 0.45),
+                camPos: new THREE.Vector3(-3.3, 8.1, 3.8),
+                camTarget: new THREE.Vector3(0.0, 7.35, 0.0)
+            },
+            motoredutor: {
+                id: 'motoredutor',
+                order: 1,
+                title: 'Conjunto Motoredutor',
+                subtitle: 'Acionamento Eletromecânico Industrial',
+                what: 'Sistema composto pelo motor elétrico trifásico aletado (azul) acoplado a um redutor de engrenagens helicoidais/cônicas com contra-recuo (freio mecânico unidirecional).',
+                how: 'Converte a alta rotação do motor elétrico em alto torque e rotação controlada no eixo do tambor da cabeça. O dispositivo contra-recuo impede que a correia carregada volte para trás em caso de parada súbita ou queda de energia.',
+                specs: [
+                    'Motor elétrico de alto rendimento IP55/IP66 com aletas de refrigeração',
+                    'Redutor industrial lubrificado a óleo com trava contra-recuo integrada',
+                    'Sensor de rotação (zero-speed) para monitoramento contínuo na sala de controle',
+                    'Acoplamento hidrodinâmico / elástico para partida suave sob carga'
+                ],
+                pinPos: new THREE.Vector3(0.45, 7.15, 1.15),
+                camPos: new THREE.Vector3(2.8, 7.4, 3.6),
+                camTarget: new THREE.Vector3(0.25, 7.05, 0.65)
+            },
+            descarga: {
+                id: 'descarga',
+                order: 2,
+                title: 'Calha de Descarga',
+                subtitle: 'Discharge Chute • Saída Superior',
+                what: 'Duto inclinado localizado na lateral direita da cabeça do elevador responsável por coletar e escoar por gravidade os grãos arremessados pelas canecas.',
+                how: 'Possui ângulo de inclinação projetado acima do ângulo de repouso de grãos como soja e milho, garantindo escoamento contínuo para transportadores de corrente (redlers), correias transportadoras ou silos de armazenagem.',
+                specs: [
+                    'Inclinação mínima de 45° a 55° para evitar acúmulo de produto',
+                    'Chapa deflectora interna ajustável (língua de corte)',
+                    'Conexão flangeada para tubulação de aspiração de pó',
+                    'Monitoramento por sensor de embuchamento (nível alto)'
+                ],
+                pinPos: new THREE.Vector3(1.18, 6.25, 0.35),
+                camPos: new THREE.Vector3(3.6, 6.4, 3.2),
+                camTarget: new THREE.Vector3(0.95, 6.1, 0.0)
+            },
+            canecas: {
+                id: 'canecas',
+                order: 3,
+                title: 'Canecas e Correia Elevadora',
+                subtitle: 'Buckets & Belt • Órgão de Transporte',
+                what: 'Conjunto de caçambas (canecas) fixadas em espaçamento uniforme ao longo de uma correia de alta resistência que circula continuamente dentro das duas pernas metálicas do elevador.',
+                how: 'No ramo esquerdo (ascendente), visível através da abertura de inspeção, as canecas sobem cheias de grãos dourados. Após descarregarem no topo, retornam invertidas e vazias pelo ramo direito (descendente) até o pé do equipamento.',
+                specs: [
+                    'Canecas em PEAD (polietileno de alta densidade) ou aço estampado',
+                    'Fixação por parafusos de cabeça plana especiais (caneca-correia)',
+                    'Correia em lonas de poliéster/náilon antiestática e resistente a óleos',
+                    'Ramo duplo enclausurado que evita emissão de poeira na planta'
+                ],
+                pinPos: new THREE.Vector3(-0.78, 4.35, 0.55),
+                camPos: new THREE.Vector3(-2.85, 4.45, 2.75),
+                camTarget: new THREE.Vector3(-0.48, 4.35, 0.0)
+            },
+            alimentacao: {
+                id: 'alimentacao',
+                order: 4,
+                title: 'Calha de Alimentação',
+                subtitle: 'Feed Hopper / Inlet Chute • Entrada de Grãos',
+                what: 'Moega/bocal de entrada acoplado à lateral inferior do pé do elevador por onde o fluxo de grãos vindo da moega de recepção ou transportador entra no equipamento.',
+                how: 'Direciona os grãos suavemente para a trajetória ascendente das canecas (alimentação pelo lado da subida), otimizando o fator de enchimento sem causar esmagamento excessivo dos grãos nem sobrecarga no motor.',
+                specs: [
+                    'Registro tipo gaveta para regulagem da vazão de entrada',
+                    'Geometria projetada para enchimento direto das canecas',
+                    'Revestimento interno de alta durabilidade contra abrasão',
+                    'Vedação estanque contra vazamento de grãos e particulados'
+                ],
+                pinPos: new THREE.Vector3(-1.18, 1.55, 0.35),
+                camPos: new THREE.Vector3(-3.4, 2.1, 3.0),
+                camTarget: new THREE.Vector3(-0.85, 1.45, 0.0)
+            },
+            pe: {
+                id: 'pe',
+                order: 5,
+                title: 'Pé do Elevador',
+                subtitle: 'Boot Section • Base e Tensionamento',
+                what: 'Estrutura inferior robusta apoiada na base industrial que contém o tambor movido (esticador), mancais deslizantes e portas de limpeza e manutenção.',
+                how: 'Recebe os grãos vindos da calha de alimentação para que sejam recolhidos pelas canecas ao contornarem o tambor inferior. O sistema de esticamento (por parafuso ou gravidade) mantém a tensão ideal da correia.',
+                specs: [
+                    'Tambor inferior tipo gaiola (aletado) para evitar esmagamento de grãos',
+                    'Fusos esticadores laterais com guias de alinhamento do eixo',
+                    'Portas amplas de inspeção e limpeza rápida na base',
+                    'Sensores de desalinhamento de correia e temperatura nos mancais'
+                ],
+                pinPos: new THREE.Vector3(0.85, 0.95, 0.55),
+                camPos: new THREE.Vector3(3.2, 1.85, 3.4),
+                camTarget: new THREE.Vector3(0.0, 1.0, 0.0)
+            }
+        };
+
+        const COMPONENT_KEYS = Object.keys(COMPONENTS_DATA);
+
+        // =========================================================================
+        // 2. ESTADO GLOBAL DA SIMULAÇÃO
+        // =========================================================================
+        const state = {
+            beltSpeedMultiplier: 1.0,
+            beltProgress: 0,
+            selectedComponent: null,
+            hoveredComponent: null,
+            showPins: true,
+            isCameraTransitioning: false,
+            targetCamPos: new THREE.Vector3(-4.6, 4.8, 8.6),
+            targetLookAt: new THREE.Vector3(0.0, 4.1, 0.0)
+        };
+
+        const OVERVIEW_CAM_POS = new THREE.Vector3(-4.6, 4.8, 8.6);
+        const OVERVIEW_LOOK_AT = new THREE.Vector3(0.0, 4.1, 0.0);
+
+        let scene, camera, renderer, controls, composer, bokehPass;
+        const clock = new THREE.Clock();
+
+        // Grupos interativos para Raycasting e Highlight
+        const interactiveGroups = {};
+        const interactiveMeshes = [];
+        const hotspotElements = {};
+
+        // Elementos animados do elevador
+        const buckets = [];
+        let drivePulley, tailPulley, motorFan, motorShaft;
+        const feedParticles = [];
+        const dischargeParticles = [];
+
+        // Gerenciador de funcionários no terceiro plano (fundo borrado)
+        const workers = [];
+        let workerSpawnTimer = 0;
+        const WORKER_SPAWN_INTERVAL = 20.0; // A cada ~20 segundos surgem 2 a 3 funcionários
+
+        // =========================================================================
+        // 3. TEXTURAS PROCEDURAIS (AÇO GALVANIZADO, GRÃOS, IDENTIDADE CARGILL)
+        // =========================================================================
+        function createGalvanizedTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#cfd6de';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Cristais típicos de aço galvanizado (spangle)
+            for (let i = 0; i < 1800; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const size = 2 + Math.random() * 6;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(100,116,139,0.14)';
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + size, y + size * 0.4);
+                ctx.lineTo(x + size * 0.3, y + size);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Linhas sutis de junção de chapas
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(2, 2, 508, 508);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createGrainTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(0, 0, 256, 256);
+
+            const grainColors = ['#f59e0b', '#fbbf24', '#b45309', '#fcd34d', '#92400e'];
+            for (let i = 0; i < 900; i++) {
+                ctx.fillStyle = grainColors[Math.floor(Math.random() * grainColors.length)];
+                ctx.beginPath();
+                ctx.ellipse(
+                    Math.random() * 256,
+                    Math.random() * 256,
+                    4 + Math.random() * 3,
+                    2.5 + Math.random() * 2,
+                    Math.random() * Math.PI,
+                    0,
+                    Math.PI * 2
+                );
+                ctx.fill();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createCargillSignTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 320;
+            const ctx = canvas.getContext('2d');
+
+            // Fundo branco/cinza limpo industrial com faixa verde Cargill
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, 1024, 320);
+
+            ctx.fillStyle = '#006838'; // Verde corporativo característico
+            ctx.fillRect(0, 0, 1024, 34);
+            ctx.fillRect(0, 286, 1024, 34);
+
+            // Folha estilizada + Logotipo Cargill
+            ctx.fillStyle = '#006838';
+            ctx.font = '800 112px Inter, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Cargill', 512, 145);
+
+            // Detalhe folha verde
+            ctx.fillStyle = '#65a30d';
+            ctx.beginPath();
+            ctx.ellipse(695, 92, 26, 12, -0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#334155';
+            ctx.font = '700 28px Inter, Arial, sans-serif';
+            ctx.fillText('COMPLEXO AGROINDUSTRIAL • RECEPÇÃO E BENEFICIAMENTO DE GRÃOS', 512, 238);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createSafetyFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Concreto epóxi industrial cinza
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 5000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+            }
+
+            // Juntas de dilatação
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(0, 0, 512, 512);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(14, 14);
+            return tex;
+        }
+
+        // =========================================================================
+        // 4. CONSTRUÇÃO DO ELEVADOR DE CANECAS 3D (FIEL ÀS FOTOS 1, 2 E 3)
+        // =========================================================================
+        function buildBucketElevator() {
+            const elevatorRoot = new THREE.Group();
+            elevatorRoot.position.set(0, 0, 0);
+            scene.add(elevatorRoot);
+
+            const galvTex = createGalvanizedTexture();
+            const grainTex = createGrainTexture();
+
+            const galvMat = new THREE.MeshStandardMaterial({
+                map: galvTex,
+                color: 0xdbe3ec,
+                metalness: 0.62,
+                roughness: 0.34
+            });
+            const darkSteelMat = new THREE.MeshStandardMaterial({
+                color: 0x334155,
+                metalness: 0.7,
+                roughness: 0.4
+            });
+            const boltMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                metalness: 0.85,
+                roughness: 0.25
+            });
+            const motorBlueMat = new THREE.MeshStandardMaterial({
+                color: 0x0b5ed7, // Azul WEG / Motoredutor das fotos 1, 2 e 3
+                metalness: 0.48,
+                roughness: 0.32
+            });
+            const safetyYellowMat = new THREE.MeshStandardMaterial({
+                color: 0xfacc15, // Proteção amarela inspirada na foto 3
+                metalness: 0.35,
+                roughness: 0.4
+            });
+            const grainMat = new THREE.MeshStandardMaterial({
+                map: grainTex,
+                color: 0xf59e0b,
+                roughness: 0.8
+            });
+            const beltMat = new THREE.MeshStandardMaterial({
+                color: 0x18181b,
+                roughness: 0.75
+            });
+            const bucketMat = new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                metalness: 0.45,
+                roughness: 0.35
+            });
+
+            // Helper para registrar malhas como clicáveis para um componente
+            function registerInteractive(compKey, mesh) {
+                if (!interactiveGroups[compKey]) {
+                    interactiveGroups[compKey] = [];
+                }
+                mesh.userData.compKey = compKey;
+                // Clona o material para permitir brilho individual no hover/seleção sem afetar outros componentes
+                if (mesh.material && !mesh.userData.keepSharedMat) {
+                    mesh.material = mesh.material.clone();
+                }
+                interactiveGroups[compKey].push(mesh);
+                interactiveMeshes.push(mesh);
+            }
+
+            // ---------------------------------------------------------------------
+            // A. PÉ DO ELEVADOR (BOOT SECTION) — Y: 0.0 a 1.75
+            // ---------------------------------------------------------------------
+            const bootGroup = new THREE.Group();
+            elevatorRoot.add(bootGroup);
+
+            // Base estrutural com sapatas chumbadas no piso
+            const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 1.25), darkSteelMat);
+            basePlate.position.set(0, 0.07, 0);
+            basePlate.castShadow = true;
+            basePlate.receiveShadow = true;
+            bootGroup.add(basePlate);
+            registerInteractive('pe', basePlate);
+
+            // Caixa principal do Pé do Elevador (chapas parafusadas como na Foto 1)
+            const bootBody = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.55, 0.96), galvMat);
+            bootBody.position.set(0, 0.91, 0);
+            bootBody.castShadow = true;
+            bootBody.receiveShadow = true;
+            bootGroup.add(bootBody);
+            registerInteractive('pe', bootBody);
+
+            // Nervuras verticais e parafusos laterais (detalhe fiel às Fotos 1 e 2)
+            [-0.65, -0.22, 0.22, 0.65].forEach(xOff => {
+                const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.52, 1.02), darkSteelMat);
+                rib.position.set(xOff, 0.91, 0);
+                bootGroup.add(rib);
+                registerInteractive('pe', rib);
+            });
+
+            // Janela frontal de inspeção do tambor inferior (mostra tambor esticador)
+            const bootWindowFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 1.01), darkSteelMat);
+            bootWindowFrame.position.set(0, 0.85, 0);
+            bootGroup.add(bootWindowFrame);
+            registerInteractive('pe', bootWindowFrame);
+
+            const bootWindowInterior = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.60, 0.99),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
+            );
+            bootWindowInterior.position.set(0, 0.85, 0);
+            bootGroup.add(bootWindowInterior);
+
+            // Tambor esticador inferior giratório (visível na janela do pé)
+            tailPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.62, 20), boltMat);
+            tailPulley.rotation.x = Math.PI / 2;
+            tailPulley.position.set(0, 0.82, 0);
+            bootGroup.add(tailPulley);
+
+            // Fusos esticadores laterais (mancais com parafuso de tensão)
+            [-0.95, 0.95].forEach(sideX => {
+                const bearing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.28), motorBlueMat);
+                bearing.position.set(sideX, 0.82, 0);
+                bootGroup.add(bearing);
+                registerInteractive('pe', bearing);
+
+                const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 8), boltMat);
+                screw.position.set(sideX, 1.15, 0);
+                bootGroup.add(screw);
+            });
+
+            // ---------------------------------------------------------------------
+            // B. CALHA DE ALIMENTAÇÃO (FEED HOPPER) — Inferior Esquerda (Foto 1)
+            // ---------------------------------------------------------------------
+            const feedGroup = new THREE.Group();
+            elevatorRoot.add(feedGroup);
+
+            // Duto inclinado a ~42 graus entrando no pé esquerdo
+            const feedChute = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.44, 0.56), galvMat);
+            feedChute.position.set(-1.12, 1.38, 0);
+            feedChute.rotation.z = -0.62;
+            feedChute.castShadow = true;
+            feedGroup.add(feedChute);
+            registerInteractive('alimentacao', feedChute);
+
+            // Flange da boca de entrada
+            const feedFlange = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.54, 0.66), darkSteelMat);
+            feedFlange.position.set(-1.42, 1.60, 0);
+            feedFlange.rotation.z = -0.62;
+            feedGroup.add(feedFlange);
+            registerInteractive('alimentacao', feedFlange);
+
+            // Leito interno de grãos entrando pela calha de alimentação
+            const feedGrainBed = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.46), grainMat);
+            feedGrainBed.position.set(-1.12, 1.31, 0);
+            feedGrainBed.rotation.z = -0.62;
+            feedGroup.add(feedGrainBed);
+
+            // ---------------------------------------------------------------------
+            // C. CORPO CENTRAL (PERNAS DUPLAS) E JANELA DE CORTE DAS CANECAS
+            // ---------------------------------------------------------------------
+            const trunkGroup = new THREE.Group();
+            elevatorRoot.add(trunkGroup);
+
+            // Perna Direita (Ramo Descendente - fechado em aço galvanizado)
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.62, 5.15, 0.86), galvMat);
+            rightLeg.position.set(0.55, 4.26, 0);
+            rightLeg.castShadow = true;
+            rightLeg.receiveShadow = true;
+            trunkGroup.add(rightLeg);
+
+            // Travessas estruturais unindo as duas pernas (idêntico à Foto 1)
+            [2.6, 4.3, 5.9].forEach(yBar => {
+                const tieBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.52), galvMat);
+                tieBar.position.set(0, yBar, 0);
+                tieBar.castShadow = true;
+                trunkGroup.add(tieBar);
+            });
+
+            // Perna Esquerda (Ramo Ascendente):
+            // Parte inferior fechada (Y: 1.68 a 2.85)
+            const leftLegBottom = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.18, 0.86), galvMat);
+            leftLegBottom.position.set(-0.55, 2.27, 0);
+            leftLegBottom.castShadow = true;
+            trunkGroup.add(leftLegBottom);
+
+            // Parte superior fechada (Y: 5.75 a 6.84)
+            const leftLegTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.10, 0.86), galvMat);
+            leftLegTop.position.set(-0.55, 6.29, 0);
+            leftLegTop.castShadow = true;
+            trunkGroup.add(leftLegTop);
+
+            // Trecho Central Aberto (Corte Técnico / Visor Acrílico Y: 2.85 a 5.75)
+            // Fundo e parede interna da seção cortada para dar profundidade real
+            const cutBackWall = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.90, 0.08), darkSteelMat);
+            cutBackWall.position.set(-0.55, 4.30, -0.39);
+            trunkGroup.add(cutBackWall);
+
+            const cutInnerWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.90, 0.86), galvMat);
+            cutInnerWall.position.set(-0.28, 4.30, 0);
+            trunkGroup.add(cutInnerWall);
+
+            // Moldura de acabamento do corte técnico (como na Foto 1)
+            const cutFrameMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.3 });
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.90), cutFrameMat);
+            frameTop.position.set(-0.55, 5.74, 0);
+            trunkGroup.add(frameTop);
+
+            const frameBot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.90), cutFrameMat);
+            frameBot.position.set(-0.55, 2.86, 0);
+            trunkGroup.add(frameBot);
+
+            // Painel de acrílico transparente clicável cobrindo a janela das canecas
+            const glassPane = new THREE.Mesh(
+                new THREE.BoxGeometry(0.62, 2.86, 0.84),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0xe0f2fe,
+                    transparent: true,
+                    opacity: 0.14,
+                    roughness: 0.1,
+                    metalness: 0.1,
+                    depthWrite: false
+                })
+            );
+            glassPane.position.set(-0.55, 4.30, 0);
+            trunkGroup.add(glassPane);
+            registerInteractive('canecas', glassPane);
+
+            // ---------------------------------------------------------------------
+            // D. CORREIA CONTÍNUA E CANECAS COM GRÃOS (ANIMADAS EM LOOP FECHADO)
+            // ---------------------------------------------------------------------
+            // Correia esquerda (subindo) e direita (descendo)
+            const beltLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 6.45, 0.48), beltMat);
+            beltLeft.position.set(-0.42, 4.05, 0);
+            trunkGroup.add(beltLeft);
+
+            const beltRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 6.45, 0.48), beltMat);
+            beltRight.position.set(0.42, 4.05, 0);
+            trunkGroup.add(beltRight);
+
+            // Criar 24 canecas distribuídas uniformemente pelo circuito fechado
+            const NUM_BUCKETS = 24;
+            for (let i = 0; i < NUM_BUCKETS; i++) {
+                const bucketGroup = new THREE.Group();
+
+                // Corpo da caneca (formato concha trapezoidal)
+                const cupBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.44), bucketMat);
+                cupBody.position.set(0.13, 0, 0);
+                cupBody.castShadow = true;
+                bucketGroup.add(cupBody);
+                registerInteractive('canecas', cupBody);
+
+                // Borda frontal reforçada da caneca
+                const lip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.19, 0.46), darkSteelMat);
+                lip.position.set(0.26, 0.01, 0);
+                bucketGroup.add(lip);
+
+                // Monte de grãos dourados dentro da caneca (visível quando sobe, oculto após descarga)
+                const grainMound = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), grainMat);
+                grainMound.scale.set(0.68, 0.48, 1.08);
+                grainMound.position.set(0.14, 0.08, 0);
+                bucketGroup.add(grainMound);
+
+                bucketGroup.userData = {
+                    index: i,
+                    grainMound: grainMound
+                };
+
+                elevatorRoot.add(bucketGroup);
+                buckets.push(bucketGroup);
+            }
+
+            // ---------------------------------------------------------------------
+            // E. CABEÇA DO ELEVADOR (HEAD SECTION) — Y: 6.84 a 8.45 (Fotos 1 e 2)
+            // ---------------------------------------------------------------------
+            const headGroup = new THREE.Group();
+            elevatorRoot.add(headGroup);
+
+            // Base retangular da cabeça com flange parafusado
+            const headFlange = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.10, 1.04), darkSteelMat);
+            headFlange.position.set(0, 6.86, 0);
+            headGroup.add(headFlange);
+            registerInteractive('cabeca', headFlange);
+
+            const headLowerBox = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.62, 0.94), galvMat);
+            headLowerBox.position.set(0, 7.20, 0);
+            headLowerBox.castShadow = true;
+            headGroup.add(headLowerBox);
+            registerInteractive('cabeca', headLowerBox);
+
+            // Capuz semicircular superior (como na Foto 1 e Foto 2)
+            const hoodRadius = 0.91;
+            const hoodGeo = new THREE.CylinderGeometry(hoodRadius, hoodRadius, 0.94, 32, 1, false, 0, Math.PI);
+            // Rotacionar para formar arco no plano XY
+            const headDome = new THREE.Mesh(hoodGeo, galvMat);
+            headDome.rotation.z = Math.PI / 2;
+            headDome.rotation.y = Math.PI / 2;
+            headDome.position.set(0, 7.51, 0);
+            headDome.castShadow = true;
+            headGroup.add(headDome);
+            registerInteractive('cabeca', headDome);
+
+            // Flange semicircular com parafusos ao redor do capuz (detalhe fiel à Foto 2)
+            const arcSegments = 14;
+            for (let s = 0; s <= arcSegments; s++) {
+                const angle = (s / arcSegments) * Math.PI;
+                const bx = -Math.cos(angle) * (hoodRadius + 0.02);
+                const by = 7.51 + Math.sin(angle) * (hoodRadius + 0.02);
+                [-0.46, 0.46].forEach(bz => {
+                    const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), boltMat);
+                    bolt.position.set(bx, by, bz);
+                    headGroup.add(bolt);
+                });
+            }
+
+            // Janela de inspeção recortada na cabeça mostrando o tambor motriz e o arremesso de grãos (como Foto 1)
+            const headCutout = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.72, 0.72, 0.97, 24, 1, false, 0, Math.PI * 0.65),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+            );
+            headCutout.rotation.z = Math.PI / 2;
+            headCutout.rotation.y = Math.PI / 2;
+            headCutout.position.set(0.06, 7.51, 0);
+            headGroup.add(headCutout);
+            registerInteractive('cabeca', headCutout);
+
+            // Tambor motriz superior giratório (Polia da Cabeça)
+            drivePulley = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.66, 24), darkSteelMat);
+            drivePulley.rotation.x = Math.PI / 2;
+            drivePulley.position.set(0, 7.45, 0);
+            headGroup.add(drivePulley);
+            registerInteractive('cabeca', drivePulley);
+
+            // ---------------------------------------------------------------------
+            // F. CALHA DE DESCARGA (DISCHARGE CHUTE) — Superior Direita (Foto 1)
+            // ---------------------------------------------------------------------
+            const dischargeGroup = new THREE.Group();
+            elevatorRoot.add(dischargeGroup);
+
+            const dischargeChute = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.64), galvMat);
+            dischargeChute.position.set(1.12, 6.52, 0);
+            dischargeChute.rotation.z = -0.52;
+            dischargeChute.castShadow = true;
+            dischargeGroup.add(dischargeChute);
+            registerInteractive('descarga', dischargeChute);
+
+            const dischargeFlange = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.66, 0.74), darkSteelMat);
+            dischargeFlange.position.set(1.44, 6.33, 0);
+            dischargeFlange.rotation.z = -0.52;
+            dischargeGroup.add(dischargeFlange);
+            registerInteractive('descarga', dischargeFlange);
+
+            // Duto vertical de condução pós-descarga para o silo/transportador
+            const downPipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.22, 0.22, 6.2, 16),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 })
+            );
+            downPipe.position.set(1.66, 3.1, 0);
+            downPipe.castShadow = true;
+            dischargeGroup.add(downPipe);
+            registerInteractive('descarga', downPipe);
+
+            // ---------------------------------------------------------------------
+            // G. CONJUNTO MOTOREDUTOR INDUSTRIAL (FOTOS 1, 2 E 3)
+            // ---------------------------------------------------------------------
+            const driveGroup = new THREE.Group();
+            elevatorRoot.add(driveGroup);
+
+            // Redutor de engrenagens acoplado ao eixo do tambor motriz (Z frontal)
+            const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 0.42), motorBlueMat);
+            gearbox.position.set(0.05, 7.22, 0.68);
+            gearbox.castShadow = true;
+            driveGroup.add(gearbox);
+            registerInteractive('motoredutor', gearbox);
+
+            // Proteção amarela do acoplamento / contra-recuo (inspirada na Foto 3)
+            const guardYellow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.22, 16), safetyYellowMat);
+            guardYellow.rotation.x = Math.PI / 2;
+            guardYellow.position.set(0.05, 7.45, 0.94);
+            driveGroup.add(guardYellow);
+            registerInteractive('motoredutor', guardYellow);
+
+            // Carcaça cilíndrica do Motor Elétrico Azul
+            const motorBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.76, 20), motorBlueMat);
+            motorBody.rotation.z = Math.PI / 2;
+            motorBody.position.set(0.66, 7.02, 0.72);
+            motorBody.castShadow = true;
+            driveGroup.add(motorBody);
+            registerInteractive('motoredutor', motorBody);
+
+            // Aletas de refrigeração ao redor do motor elétrico (detalhe Foto 2 e 3)
+            for (let f = 0; f < 10; f++) {
+                const ang = (f / 10) * Math.PI * 2;
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.025), motorBlueMat);
+                fin.position.set(0.64, 7.02 + Math.sin(ang) * 0.265, 0.72 + Math.cos(ang) * 0.265);
+                driveGroup.add(fin);
+                registerInteractive('motoredutor', fin);
+            }
+
+            // Caixa de ligação superior do motor
+            const terminalBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.22), motorBlueMat);
+            terminalBox.position.set(0.62, 7.33, 0.72);
+            driveGroup.add(terminalBox);
+            registerInteractive('motoredutor', terminalBox);
+
+            // Ventoinha traseira giratória visível na tampa do motor
+            motorFan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12), safetyYellowMat);
+            motorFan.rotation.z = Math.PI / 2;
+            motorFan.position.set(1.05, 7.02, 0.72);
+            driveGroup.add(motorFan);
+            registerInteractive('motoredutor', motorFan);
+
+            // Base de sustentação metálica do motoredutor (como na Foto 3)
+            const motorSupport = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.48), galvMat);
+            motorSupport.position.set(0.45, 6.72, 0.72);
+            driveGroup.add(motorSupport);
+            registerInteractive('motoredutor', motorSupport);
+
+            // ---------------------------------------------------------------------
+            // H. PARTÍCULAS DE GRÃOS (FLUXO DE ALIMENTAÇÃO E DESCARGA CENTRÍFUGA)
+            // ---------------------------------------------------------------------
+            const particleGeo = new THREE.SphereGeometry(0.032, 6, 6);
+            const particleMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.6 });
+
+            for (let i = 0; i < 45; i++) {
+                const pFeed = new THREE.Mesh(particleGeo, particleMat);
+                pFeed.userData.phase = Math.random();
+                elevatorRoot.add(pFeed);
+                feedParticles.push(pFeed);
+
+                const pDis = new THREE.Mesh(particleGeo, particleMat);
+                pDis.userData.phase = Math.random();
+                elevatorRoot.add(pDis);
+                dischargeParticles.push(pDis);
+            }
+        }
+
+        // =========================================================================
+        // 5. CENÁRIO INDUSTRIAL CARGILL + TERCEIRO PLANO COM FUNCIONÁRIOS
+        // =========================================================================
+        function buildCargillPlant() {
+            const floorTex = createSafetyFloorTexture();
+            const cargillSignTex = createCargillSignTexture();
+
+            // Piso industrial de concreto epóxi
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(70, 70),
+                new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.75, metalness: 0.1 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Base/Ilha de segurança amarela e preta ao redor do elevador central
+            const islandMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.6 });
+            const islandBorder = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.04, 2.6), islandMat);
+            islandBorder.position.set(0.1, 0.02, 0);
+            islandBorder.receiveShadow = true;
+            scene.add(islandBorder);
+
+            const islandInner = new THREE.Mesh(
+                new THREE.BoxGeometry(3.3, 0.045, 2.3),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+            );
+            islandInner.position.set(0.1, 0.022, 0);
+            islandInner.receiveShadow = true;
+            scene.add(islandInner);
+
+            // Faixa amarela de segurança delimitando o corredor dos operadores no terceiro plano (Z = -11.5 a -14.5)
+            const corridorLine1 = new THREE.Mesh(
+                new THREE.BoxGeometry(42, 0.02, 0.18),
+                islandMat
+            );
+            corridorLine1.position.set(0, 0.01, -11.2);
+            scene.add(corridorLine1);
+
+            const corridorLine2 = new THREE.Mesh(
+                new THREE.BoxGeometry(42, 0.02, 0.18),
+                islandMat
+            );
+            corridorLine2.position.set(0, 0.01, -14.8);
+            scene.add(corridorLine2);
+
+            // Estrutura do Galpão Industrial Cargill ao fundo (Terceiro Plano: Z = -16 a -24)
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+            const columnMat = new THREE.MeshStandardMaterial({ color: 0x006838, roughness: 0.5, metalness: 0.3 }); // Verde Cargill
+            const siloMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.35 });
+
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(60, 22, 0.5), wallMat);
+            backWall.position.set(0, 11, -21);
+            scene.add(backWall);
+
+            // Painel Institucional Gigante "Cargill" na parede do terceiro plano
+            const signBoard = new THREE.Mesh(
+                new THREE.PlaneGeometry(11.5, 3.6),
+                new THREE.MeshStandardMaterial({ map: cargillSignTex, roughness: 0.4 })
+            );
+            signBoard.position.set(0, 8.6, -20.7);
+            scene.add(signBoard);
+
+            // Colunas metálicas verdes da estrutura industrial
+            [-15, -9, -3, 3, 9, 15].forEach(colX => {
+                const col = new THREE.Mesh(new THREE.BoxGeometry(0.55, 18, 0.55), columnMat);
+                col.position.set(colX, 9, -17.5);
+                scene.add(col);
+            });
+
+            // Silos internos de armazenagem de grãos ao fundo
+            [-11.5, -6.5, 6.5, 11.5].forEach(siloX => {
+                const silo = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 13, 24), siloMat);
+                silo.position.set(siloX, 6.5, -18.2);
+                scene.add(silo);
+
+                const siloCone = new THREE.Mesh(new THREE.ConeGeometry(2.15, 1.8, 24), siloMat);
+                siloCone.position.set(siloX, 13.9, -18.2);
+                scene.add(siloCone);
+            });
+
+            // Passarela metálica elevada ao fundo
+            const catwalk = new THREE.Mesh(
+                new THREE.BoxGeometry(36, 0.25, 1.8),
+                new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.5 })
+            );
+            catwalk.position.set(0, 5.2, -16.2);
+            scene.add(catwalk);
+
+            // Guarda-corpo amarelo da passarela
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 0.08), islandMat);
+            rail.position.set(0, 6.2, -15.35);
+            scene.add(rail);
+
+            // Luminárias industriais suspensas (High-Bay LED)
+            [-8, 0, 8].forEach(lx => {
+                const lampFixture = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.45, 0.65, 0.25, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                lampFixture.position.set(lx, 12.5, -4);
+                scene.add(lampFixture);
+
+                const lampGlow = new THREE.Mesh(
+                    new THREE.CircleGeometry(0.58, 16),
+                    new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+                );
+                lampGlow.rotation.x = Math.PI / 2;
+                lampGlow.position.set(lx, 12.36, -4);
+                scene.add(lampGlow);
+            });
+        }
+
+        // =========================================================================
+        // 6. FUNCIONÁRIOS FICTÍCIOS NO TERCEIRO PLANO (SPAWN A CADA ~20 SEGUNDOS)
+        // =========================================================================
+        function createIndustrialWorker(routeConfig) {
+            const root = new THREE.Group();
+
+            // Materiais de EPI industrial (Capacete amarelo/branco, uniforme Cargill verde/cinza, colete refletivo)
+            const helmetColor = Math.random() > 0.35 ? 0xfacc15 : 0xf8fafc; // Capacete amarelo operador ou branco engenheiro
+            const shirtColor = Math.random() > 0.5 ? 0x006838 : 0x334155;
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.7 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 });
+            const vestMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x3f6212, emissiveIntensity: 0.25 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const helmetMat = new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.35 });
+
+            // Tronco + Colete Refletivo
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.58, 0.25), shirtMat);
+            torso.position.y = 1.18;
+            root.add(torso);
+
+            const vest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.27), vestMat);
+            vest.position.y = 1.20;
+            root.add(vest);
+
+            // Cabeça + Capacete de Segurança (EPI)
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.25, 0.24), skinMat);
+            head.position.y = 1.62;
+            root.add(head);
+
+            const helmetDome = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
+            helmetDome.position.y = 1.69;
+            root.add(helmetDome);
+
+            const helmetBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 14), helmetMat);
+            helmetBrim.position.set(0, 1.69, 0.03);
+            root.add(helmetBrim);
+
+            // Pernas articuladas
+            const leftLeg = new THREE.Group();
+            leftLeg.position.set(0.11, 0.88, 0);
+            const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.86, 0.16), pantsMat);
+            lMesh.position.y = -0.43;
+            leftLeg.add(lMesh);
+            root.add(leftLeg);
+
+            const rightLeg = new THREE.Group();
+            rightLeg.position.set(-0.11, 0.88, 0);
+            const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.86, 0.16), pantsMat);
+            rMesh.position.y = -0.43;
+            rightLeg.add(rMesh);
+            root.add(rightLeg);
+
+            // Braços articulados
+            const leftArm = new THREE.Group();
+            leftArm.position.set(0.29, 1.42, 0);
+            const laMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.11), shirtMat);
+            laMesh.position.y = -0.24;
+            leftArm.add(laMesh);
+            root.add(leftArm);
+
+            const rightArm = new THREE.Group();
+            rightArm.position.set(-0.29, 1.42, 0);
+            const raMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.11), shirtMat);
+            raMesh.position.y = -0.24;
+            rightArm.add(raMesh);
+            root.add(rightArm);
+
+            root.position.copy(routeConfig.start);
+            // Orientar funcionário na direção do deslocamento
+            const dir = new THREE.Vector3().subVectors(routeConfig.end, routeConfig.start).normalize();
+            root.rotation.y = Math.atan2(dir.x, dir.z);
+
+            scene.add(root);
+
+            workers.push({
+                root,
+                leftLeg,
+                rightLeg,
+                leftArm,
+                rightArm,
+                start: routeConfig.start.clone(),
+                end: routeConfig.end.clone(),
+                speed: routeConfig.speed,
+                delay: routeConfig.delay,
+                phase: Math.random() * 10
+            });
+        }
+
+        function spawnBackgroundWorkerWave() {
+            // Gera 2 ou 3 funcionários em trajetórias variadas no terceiro plano (Z entre -11.8 e -14.4)
+            const count = Math.random() > 0.45 ? 3 : 2;
+            const routes = [
+                // 1. Esquerda para Direita pelo corredor de fundo
+                {
+                    start: new THREE.Vector3(-19, 0, -12.2),
+                    end: new THREE.Vector3(19, 0, -12.6),
+                    speed: 1.55,
+                    delay: 0
+                },
+                // 2. Direita para Esquerda em faixa paralela mais profunda
+                {
+                    start: new THREE.Vector3(19, 0, -13.9),
+                    end: new THREE.Vector3(-19, 0, -13.5),
+                    speed: 1.45,
+                    delay: 1.8
+                },
+                // 3. Trajetória diagonal no terceiro plano
+                {
+                    start: new THREE.Vector3(-17, 0, -14.4),
+                    end: new THREE.Vector3(17, 0, -11.8),
+                    speed: 1.65,
+                    delay: 3.4
+                }
+            ];
+
+            // Embaralhar rotas e instanciar os funcionários
+            routes.sort(() => Math.random() - 0.5);
+            for (let i = 0; i < count; i++) {
+                createIndustrialWorker(routes[i]);
+            }
+        }
+
+        // =========================================================================
+        // 7. ILUMINAÇÃO E PÓS-PROCESSAMENTO (BOKEH / DEPTH OF FIELD NO FUNDO)
+        // =========================================================================
+        function setupLightingAndPostProcessing() {
+            // Iluminação industrial equilibrada destacando o elevador central
+            const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.95);
+            scene.add(hemi);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+            keyLight.position.set(-7, 13, 10);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            keyLight.shadow.camera.near = 1;
+            keyLight.shadow.camera.far = 35;
+            const d = 11;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+            fillLight.position.set(9, 8, 6);
+            scene.add(fillLight);
+
+            // Neblina atmosférica suave no fundo do galpão
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.022);
+
+            // Pipeline de Pós-Processamento com BokehPass (Terceiro Plano Borrado!)
+            composer = new EffectComposer(renderer);
+
+            const renderPass = new RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            // BokehPass mantém o Elevador de Canecas (plano focal dinâmico) 100% nítido
+            // e desfoca suavemente os silos e operadores no terceiro plano ao fundo
+            bokehPass = new BokehPass(scene, camera, {
+                focus: 9.8,
+                aperture: 0.00028,
+                maxblur: 0.0075
+            });
+            composer.addPass(bokehPass);
+
+            const outputPass = new OutputPass();
+            composer.addPass(outputPass);
+        }
+
+        // =========================================================================
+        // 8. INTERATIVIDADE: RAYCASTING, DESTAQUE VISUAL E ZOOM SUAVE
+        // =========================================================================
+        function createHotspotPins() {
+            const layer = document.getElementById('hotspots-layer');
+            COMPONENT_KEYS.forEach((key, idx) => {
+                const data = COMPONENTS_DATA[key];
+                const pin = document.createElement('button');
+                pin.className = 'hotspot-pin pointer-events-auto flex items-center gap-1.5 group';
+                pin.innerHTML = `
+                    <span class="relative flex h-6 w-6 items-center justify-center">
+                        <span class="pulse-ring absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-5 w-5 bg-amber-500 text-slate-950 font-extrabold text-[11px] items-center justify-center shadow-md border border-white">
+                            ${idx + 1}
+                        </span>
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-950/85 text-white text-[11px] font-bold border border-white/15 shadow-lg whitespace-nowrap group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
+                        ${data.title}
+                    </span>
+                `;
+                pin.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectComponent(key);
+                });
+                layer.appendChild(pin);
+                hotspotElements[key] = pin;
+            });
+        }
+
+        function updateHotspotsProjection() {
+            const container = document.getElementById('hotspots-layer');
+            if (!state.showPins) {
+                container.style.display = 'none';
+                return;
+            }
+            container.style.display = 'block';
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            COMPONENT_KEYS.forEach(key => {
+                const el = hotspotElements[key];
+                const pos3D = COMPONENTS_DATA[key].pinPos.clone();
+                pos3D.project(camera);
+
+                if (pos3D.z > 1) {
+                    el.style.opacity = '0';
+                    el.style.pointerEvents = 'none';
+                } else {
+                    const x = (pos3D.x * 0.5 + 0.5) * w;
+                    const y = (-(pos3D.y * 0.5) + 0.5) * h;
+                    el.style.left = `${x}px`;
+                    el.style.top = `${y}px`;
+                    el.style.opacity = '1';
+                    el.style.pointerEvents = 'auto';
+                }
+            });
+        }
+
+        function setComponentHighlight(compKey, active, isHover = false) {
+            const meshes = interactiveGroups[compKey];
+            if (!meshes) return;
+            meshes.forEach(m => {
+                if (m.material && m.material.emissive) {
+                    if (active) {
+                        m.material.emissive.setHex(isHover ? 0xd97706 : 0xf59e0b);
+                        m.material.emissiveIntensity = isHover ? 0.28 : 0.42;
+                    } else {
+                        m.material.emissive.setHex(0x000000);
+                        m.material.emissiveIntensity = 0;
+                    }
+                }
+            });
+        }
+
+        function selectComponent(compKey) {
+            const data = COMPONENTS_DATA[compKey];
+            if (!data) return;
+
+            // Limpar destaque anterior
+            if (state.selectedComponent && state.selectedComponent !== compKey) {
+                setComponentHighlight(state.selectedComponent, false);
+            }
+
+            state.selectedComponent = compKey;
+            setComponentHighlight(compKey, true, false);
+
+            // Ativar transição suave de zoom da câmera para o componente clicado
+            state.targetCamPos.copy(data.camPos);
+            state.targetLookAt.copy(data.camTarget);
+            state.isCameraTransitioning = true;
+
+            // Atualizar painel explicativo lateral
+            document.getElementById('comp-title').textContent = data.title;
+            document.getElementById('comp-subtitle').textContent = data.subtitle;
+            document.getElementById('comp-what').textContent = data.what;
+            document.getElementById('comp-how').textContent = data.how;
+
+            const specsList = document.getElementById('comp-specs');
+            specsList.innerHTML = data.specs.map(s => `
+                <li class="flex items-start gap-2">
+                    <span class="text-amber-400 font-bold mt-0.5">•</span>
+                    <span>${s}</span>
+                </li>
+            `).join('');
+
+            const panel = document.getElementById('info-panel');
+            panel.classList.remove('translate-x-[120%]', 'opacity-0');
+            panel.classList.add('translate-x-0', 'opacity-100');
+
+            // Destacar botão ativo na barra inferior
+            document.querySelectorAll('.comp-btn').forEach(btn => {
+                const isSel = btn.dataset.comp === compKey;
+                btn.className = isSel
+                    ? 'comp-btn bg-amber-500 text-slate-950 border border-amber-300 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow-md transition-all'
+                    : 'comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all';
+            });
+        }
+
+        function resetToOverview() {
+            if (state.selectedComponent) {
+                setComponentHighlight(state.selectedComponent, false);
+                state.selectedComponent = null;
+            }
+
+            state.targetCamPos.copy(OVERVIEW_CAM_POS);
+            state.targetLookAt.copy(OVERVIEW_LOOK_AT);
+            state.isCameraTransitioning = true;
+
+            const panel = document.getElementById('info-panel');
+            panel.classList.add('translate-x-[120%]', 'opacity-0');
+            panel.classList.remove('translate-x-0', 'opacity-100');
+
+            document.querySelectorAll('.comp-btn').forEach(btn => {
+                btn.className = 'comp-btn bg-white/10 hover:bg-amber-500/30 text-white border border-white/10 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all';
+            });
+        }
+
+        function setupInteractions() {
+            const raycaster = new THREE.Raycaster();
+            const pointer = new THREE.Vector2();
+            let downPos = { x: 0, y: 0 };
+
+            const domElem = renderer.domElement;
+
+            domElem.addEventListener('pointerdown', (e) => {
+                downPos = { x: e.clientX, y: e.clientY };
+                // Se o usuário começar a arrastar manualmente, libera a interpolação automática
+                state.isCameraTransitioning = false;
+            });
+
+            domElem.addEventListener('pointermove', (e) => {
+                pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(pointer, camera);
+                const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+                const hitComp = hits.length > 0 ? hits[0].object.userData.compKey : null;
+
+                if (hitComp !== state.hoveredComponent) {
+                    if (state.hoveredComponent && state.hoveredComponent !== state.selectedComponent) {
+                        setComponentHighlight(state.hoveredComponent, false);
+                    }
+                    state.hoveredComponent = hitComp;
+                    if (hitComp && hitComp !== state.selectedComponent) {
+                        setComponentHighlight(hitComp, true, true);
+                    }
+                    domElem.style.cursor = hitComp ? 'pointer' : 'grab';
+                }
+            });
+
+            domElem.addEventListener('pointerup', (e) => {
+                const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+                if (dist < 6) {
+                    // Clique limpo (sem arraste)
+                    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+                    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                    raycaster.setFromCamera(pointer, camera);
+                    const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+                    if (hits.length > 0 && hits[0].object.userData.compKey) {
+                        selectComponent(hits[0].object.userData.compKey);
+                    }
+                }
+            });
+
+            // Botões inferiores de seleção de componentes
+            document.querySelectorAll('.comp-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectComponent(btn.dataset.comp));
+            });
+
+            // Botões de navegação Anterior / Próximo no painel
+            document.getElementById('btn-prev-comp').addEventListener('click', () => {
+                const currIdx = COMPONENT_KEYS.indexOf(state.selectedComponent);
+                const prevIdx = (currIdx - 1 + COMPONENT_KEYS.length) % COMPONENT_KEYS.length;
+                selectComponent(COMPONENT_KEYS[prevIdx]);
+            });
+
+            document.getElementById('btn-next-comp').addEventListener('click', () => {
+                const currIdx = COMPONENT_KEYS.indexOf(state.selectedComponent);
+                const nextIdx = (currIdx + 1) % COMPONENT_KEYS.length;
+                selectComponent(COMPONENT_KEYS[nextIdx]);
+            });
+
+            // Botão Visão Geral e Fechar Painel
+            document.getElementById('btn-overview').addEventListener('click', resetToOverview);
+            document.getElementById('btn-close-panel').addEventListener('click', resetToOverview);
+
+            // Toggle de Marcadores Flutuantes
+            document.getElementById('btn-toggle-pins').addEventListener('click', () => {
+                state.showPins = !state.showPins;
+                document.getElementById('pin-dot').className = state.showPins
+                    ? 'w-2 h-2 rounded-full bg-amber-400'
+                    : 'w-2 h-2 rounded-full bg-slate-500';
+            });
+
+            // Controle de Velocidade da Correia
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.beltSpeedMultiplier = parseFloat(btn.dataset.speed);
+                    document.querySelectorAll('.speed-btn').forEach(b => {
+                        const active = b === btn;
+                        b.className = active
+                            ? 'speed-btn active-speed bg-emerald-500 text-slate-950 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all'
+                            : 'speed-btn bg-white/10 hover:bg-white/20 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all';
+                    });
+                });
+            });
+
+            // Redimensionamento responsivo
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // =========================================================================
+        // 9. LOOP PRINCIPAL DE ANIMAÇÃO (CIRCUITO DAS CANECAS, GRÃOS, OPERADORES & DOF)
+        // =========================================================================
+        function updateBucketsAndBelt(dt) {
+            const speed = 0.22 * state.beltSpeedMultiplier;
+            state.beltProgress = (state.beltProgress + speed * dt) % 1;
+
+            // Rotação dos tambores e ventoinha do motor
+            const pulleyOmega = speed * 14.0;
+            if (drivePulley) drivePulley.rotation.y -= pulleyOmega * dt;
+            if (tailPulley) tailPulley.rotation.y -= pulleyOmega * dt;
+            if (motorFan) motorFan.rotation.x += pulleyOmega * 4.5 * dt;
+
+            // Posicionamento das 24 canecas ao longo do circuito fechado:
+            // Segmento 0 (0.00 -> 0.42): Ramo esquerdo subindo (Y: 0.85 -> 7.45, X = -0.42) — CHEIAS DE GRÃOS
+            // Segmento 1 (0.42 -> 0.50): Arco superior no tambor motriz (raio 0.42) — DESCARREGANDO
+            // Segmento 2 (0.50 -> 0.92): Ramo direito descendo (Y: 7.45 -> 0.85, X = +0.42) — VAZIAS
+            // Segmento 3 (0.92 -> 1.00): Arco inferior no tambor do pé (raio 0.42) — RECOLHENDO GRÃOS
+            const yBot = 0.85;
+            const yTop = 7.45;
+            const halfW = 0.42;
+
+            for (let i = 0; i < buckets.length; i++) {
+                const b = buckets[i];
+                const u = (state.beltProgress + i / buckets.length) % 1;
+
+                if (u < 0.42) {
+                    // Subindo pelo ramo esquerdo
+                    const t = u / 0.42;
+                    b.position.set(-halfW, yBot + t * (yTop - yBot), 0);
+                    b.rotation.z = Math.PI; // Boca da caneca voltada para cima
+                    b.userData.grainMound.visible = true;
+                } else if (u < 0.50) {
+                    // Contornando o tambor superior (descarga centrífuga)
+                    const t = (u - 0.42) / 0.08;
+                    const ang = Math.PI - t * Math.PI;
+                    b.position.set(Math.cos(ang) * halfW, yTop + Math.sin(ang) * halfW, 0);
+                    b.rotation.z = ang;
+                    b.userData.grainMound.visible = t < 0.45; // Esvazia ao passar pelo topo
+                } else if (u < 0.92) {
+                    // Descendo invertida pelo ramo direito
+                    const t = (u - 0.50) / 0.42;
+                    b.position.set(halfW, yTop - t * (yTop - yBot), 0);
+                    b.rotation.z = 0;
+                    b.userData.grainMound.visible = false;
+                } else {
+                    // Contornando o tambor inferior no pé (enchimento)
+                    const t = (u - 0.92) / 0.08;
+                    const ang = -t * Math.PI;
+                    b.position.set(Math.cos(ang) * halfW, yBot + Math.sin(ang) * halfW, 0);
+                    b.rotation.z = ang;
+                    b.userData.grainMound.visible = t > 0.55; // Enche novamente na base
+                }
+            }
+
+            // Fluxo animado de grãos na Calha de Alimentação e na Calha de Descarga
+            const pSpeed = 1.35 * state.beltSpeedMultiplier;
+            feedParticles.forEach(p => {
+                p.visible = state.beltSpeedMultiplier > 0;
+                p.userData.phase = (p.userData.phase + pSpeed * dt) % 1;
+                const t = p.userData.phase;
+                // Desliza pela calha esquerda até o pé do elevador
+                p.position.set(
+                    -1.45 + t * 0.85,
+                    1.62 - t * 0.58 + Math.sin(t * 12) * 0.015,
+                    ((p.id % 5) - 2) * 0.08
+                );
+            });
+
+            dischargeParticles.forEach(p => {
+                p.visible = state.beltSpeedMultiplier > 0;
+                p.userData.phase = (p.userData.phase + pSpeed * 1.15 * dt) % 1;
+                const t = p.userData.phase;
+                // Trajetória parabólica da força centrífuga na cabeça para a calha de descarga
+                p.position.set(
+                    0.35 + t * 1.25,
+                    7.65 - (t * t) * 1.45,
+                    ((p.id % 5) - 2) * 0.09
+                );
+            });
+        }
+
+        function updateBackgroundWorkers(dt) {
+            workerSpawnTimer += dt;
+            if (workerSpawnTimer >= WORKER_SPAWN_INTERVAL) {
+                workerSpawnTimer = 0;
+                spawnBackgroundWorkerWave();
+            }
+
+            for (let i = workers.length - 1; i >= 0; i--) {
+                const w = workers[i];
+                if (w.delay > 0) {
+                    w.delay -= dt;
+                    w.root.visible = false;
+                    continue;
+                }
+                w.root.visible = true;
+
+                const toEnd = new THREE.Vector3().subVectors(w.end, w.root.position);
+                const dist = toEnd.length();
+
+                if (dist < 0.25) {
+                    scene.remove(w.root);
+                    workers.splice(i, 1);
+                    continue;
+                }
+
+                toEnd.normalize();
+                w.root.position.addScaledVector(toEnd, w.speed * dt);
+
+                // Animação natural de passos dos operadores no terceiro plano
+                w.phase += dt * 7.5;
+                const swing = Math.sin(w.phase) * 0.52;
+                w.leftLeg.rotation.x = swing;
+                w.rightLeg.rotation.x = -swing;
+                w.leftArm.rotation.x = -swing * 0.7;
+                w.rightArm.rotation.x = swing * 0.7;
+                w.root.position.y = Math.abs(Math.sin(w.phase)) * 0.035;
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            // 1. Atualizar movimento contínuo das canecas, tambores e partículas de grãos
+            updateBucketsAndBelt(dt);
+
+            // 2. Atualizar funcionários fictícios caminhando no terceiro plano (a cada 20s)
+            updateBackgroundWorkers(dt);
+
+            // 3. Interpolação suave de zoom da câmera ao selecionar componente
+            if (state.isCameraTransitioning) {
+                camera.position.lerp(state.targetCamPos, 0.075);
+                controls.target.lerp(state.targetLookAt, 0.085);
+
+                if (
+                    camera.position.distanceTo(state.targetCamPos) < 0.02 &&
+                    controls.target.distanceTo(state.targetLookAt) < 0.02
+                ) {
+                    state.isCameraTransitioning = false;
+                }
+            }
+
+            controls.update();
+
+            // 4. Atualizar distância focal dinâmica do BokehPass para manter o elevador sempre nítido
+            //    e o terceiro plano (operadores/fundo Cargill) suavemente borrado
+            if (bokehPass && bokehPass.uniforms && bokehPass.uniforms['focus']) {
+                const distToElevator = camera.position.distanceTo(controls.target);
+                bokehPass.uniforms['focus'].value = distToElevator;
+            }
+
+            // 5. Atualizar projeção dos pins interativos na tela
+            updateHotspotsProjection();
+
+            composer.render();
+        }
+
+        // =========================================================================
+        // 10. INICIALIZAÇÃO AO CARREGAR A JANELA
+        // =========================================================================
+        window.onload = function () {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+
+            camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 120);
+            camera.position.copy(OVERVIEW_CAM_POS);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.copy(OVERVIEW_LOOK_AT);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.minDistance = 1.8;
+            controls.maxDistance = 18.0;
+            controls.maxPolarAngle = Math.PI * 0.49;
+
+            buildBucketElevator();
+            buildCargillPlant();
+            setupLightingAndPostProcessing();
+            createHotspotPins();
+            setupInteractions();
+
+            // Iniciar primeira leva de funcionários no terceiro plano já nos primeiros segundos
+            spawnBackgroundWorkerWave();
+
+            animate();
+        };
+    </script>
+</body>
+</html>
