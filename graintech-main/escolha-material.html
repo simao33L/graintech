@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Graintech | Escolher material — Elevador 332</title>
+  <meta name="description" content="O operador escolhe o tipo de farelo de soja: moído ou peletizado.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- index.css fornece cabeçalho, rodapé e container; escolha-material.css, os cards -->
+  <link rel="stylesheet" href="CSS/index.css">
+  <link rel="stylesheet" href="CSS/escolha-material.css">
+</head>
+
+<body>
+
+  <header class="cabecalho">
+    <div class="container cabecalho__barra">
+      <a class="marca" href="index.html">
+        <span class="marca__simbolo" aria-hidden="true">G</span>
+        <span class="marca__nome">Grain<strong>tech</strong></span>
+      </a>
+      <nav class="menu" aria-label="Navegação principal">
+        <a class="menu__link" href="index (1).html">Início</a>
+        <a class="menu__link menu__link--ativo" href="escolha-material.html" aria-current="page">Escolher material</a>
+        <a class="menu__link menu__link--botao" href="operador.html">Painel do operador</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="escolha" id="selecao-material">
+    <div class="container">
+
+      <div class="escolha__topo">
+        <span class="etiqueta">Elevador 332</span>
+        <h1 class="escolha__titulo">Qual material será transportado?</h1>
+      </div>
+
+      <!-- Dois cards: radios nativos (teclado e leitor de tela funcionam).
+           As informações entram em #info-farelo-moido e #info-farelo-peletizado. -->
+      <div class="cards" role="radiogroup" aria-label="Tipo de farelo de soja">
+
+        <!-- OPÇÃO A -->
+        <label class="card" id="card-farelo-moido" for="farelo-moido">
+          <input class="card__radio" type="radio" name="material" id="farelo-moido" value="farelo-moido">
+          <span class="card__corpo">
+            <span class="card__imagem">
+              <img src="img/moido.jpeg" alt="Farelo de soja moído" width="160" height="100">
+            </span>
+            <span class="card__letra">Opção A</span>
+            <span class="card__nome">Farelo de soja moído</span>
+            <span class="card__selo" aria-hidden="true">Selecionado</span>
+
+            <!-- Espaço reservado para as informações -->
+            <span class="card__info" id="info-farelo-moido" data-material="farelo-moido">
+              <span class="card__vazio">Informações a adicionar</span>
+            </span>
+          </span>
+        </label>
+
+        <!-- OPÇÃO B -->
+        <label class="card" id="card-farelo-peletizado" for="farelo-peletizado">
+          <input class="card__radio" type="radio" name="material" id="farelo-peletizado" value="farelo-peletizado">
+          <span class="card__corpo">
+            <span class="card__imagem">
+              <img src="img/paletizado.jpeg" alt="Farelo de soja peletizado" width="160" height="100">
+            </span>
+            <span class="card__letra">Opção B</span>
+            <span class="card__nome">Farelo de soja peletizado</span>
+            <span class="card__selo" aria-hidden="true">Selecionado</span>
+
+            <!-- Espaço reservado para as informações -->
+            <span class="card__info" id="info-farelo-peletizado" data-material="farelo-peletizado">
+              <span class="card__vazio">Informações a adicionar</span>
+            </span>
+          </span>
+        </label>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__barra">
+      <p>Projeto Integrador — SENAI · Cargill · Saga SENAI de Inovação — 2026</p>
+      <a class="rodape__link" href="index.html">← Voltar ao início</a>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Graintech | Projeto Cargill — Elevador 332</title>
+  <meta name="description" content="Projeto Integrador SENAI em parceria com a Cargill Uberlândia: otimização do transporte de farelo de soja no Elevador 332.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="CSS/index.css">
+</head>
+
+<body>
+
+  <!-- CABEÇALHO -->
+  <header class="cabecalho">
+    <div class="container cabecalho__barra">
+      <a class="marca" href="index.html">
+        <span class="marca__simbolo" aria-hidden="true">G</span>
+        <span class="marca__nome">Grain<strong>tech</strong></span>
+      </a>
+      <nav class="menu" aria-label="Navegação principal">
+        <a class="menu__link menu__link--ativo" href="index.html" aria-current="page">Início</a>
+        <a class="menu__link" href="escolha-material.html">Escolher material</a>
+        <a class="menu__link menu__link--botao" href="operador.html">Painel do operador</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 1. A EMPRESA: texto à esquerda, imagem à direita -->
+    <section class="bloco" id="cargill" aria-labelledby="cargill-titulo">
+      <div class="container bloco__grade">
+        <div class="bloco__texto">
+          <span class="etiqueta">A empresa</span>
+          <h1 class="bloco__titulo" id="cargill-titulo">Cargill</h1>
+          <p>
+            Fundada em 1865, a Cargill é uma empresa global que atua em alimentos,
+            agricultura e soluções industriais, e está presente no Brasil desde 1965.
+          </p>
+          <p>
+            Este projeto é desenvolvido com a <strong>unidade de Uberlândia, em Minas Gerais</strong>,
+            no contexto do Projeto Integrador — Saga SENAI de Inovação.
+          </p>
+        </div>
+        <figure class="bloco__imagem">
+          <img src="img/cargill-unidade.svg" alt="Ilustração de uma unidade industrial com silos de armazenamento" width="640" height="420">
+        </figure>
+      </div>
+    </section>
+
+    <!-- 2. A DEMANDA: texto à esquerda, imagem à direita -->
+    <section class="bloco bloco--alt" id="demanda" aria-labelledby="demanda-titulo">
+      <div class="container bloco__grade">
+        <div class="bloco__texto">
+          <span class="etiqueta">A demanda</span>
+          <h2 class="bloco__titulo" id="demanda-titulo">Elevador 332</h2>
+          <p>
+            O Elevador 332 transporta o farelo de soja que alimenta os silos de armazenamento.
+            Antes ele transportava farelo peletizado; hoje transporta farelo moído, com
+            características físicas diferentes.
+          </p>
+          <ul class="numeros" aria-label="Capacidades do Elevador 332">
+            <li><strong>100 t/h</strong><span>Capacidade de projeto</span></li>
+            <li><strong>70–75 t/h</strong><span>Operação atual</span></li>
+            <li><strong>90 t/h</strong><span>Meta mínima</span></li>
+          </ul>
+          <p>
+            O desafio é entender o que limita o transporte do farelo moído e propor melhorias
+            para alcançar a meta, com segurança e qualidade do produto.
+          </p>
+        </div>
+        <figure class="bloco__imagem">
+          <img src="img/elevador-demanda.svg" alt="Ilustração do elevador de canecas levando farelo até o silo" width="640" height="420">
+        </figure>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- RODAPÉ -->
+  <footer class="rodape">
+    <div class="container rodape__barra">
+      <p>Projeto Integrador — SENAI · Cargill · Saga SENAI de Inovação — 2026</p>
+      <a class="rodape__link" href="operador.html">Ir para o painel do operador →</a>
+    </div>
+  </footer>
+
+</body>
+</html>

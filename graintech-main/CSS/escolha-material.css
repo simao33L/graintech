@@ -1,0 +1,104 @@
+/* =========================================================================
+   GRAINTECH — CSS/escolha-material.css
+   Página com dois cards para o operador escolher o tipo de farelo.
+   Usa as variáveis e o cabeçalho/rodapé de CSS/index.css.
+   ========================================================================= */
+
+.escolha {
+  min-height: calc(100vh - 76px - 84px);
+  padding: 56px 0 72px;
+  background: var(--fundo-alt);
+}
+
+.escolha__topo { display: flex; flex-direction: column; gap: 14px; margin-bottom: 32px; }
+.escolha__titulo {
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--preto);
+}
+
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+.card { display: block; cursor: pointer; }
+
+/* Radio nativo escondido, mas focável */
+.card__radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+
+.card__corpo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 20px;
+  background: var(--fundo);
+  border: 2px solid var(--borda);
+  border-radius: 6px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.card:hover .card__corpo { border-color: #9fb5aa; }
+
+.card__imagem {
+  display: block;
+  margin-bottom: 10px;
+  padding: 12px;
+  background: #1a201e;
+  border-radius: 4px;
+}
+.card__imagem img { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+
+.card__letra {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--texto-2);
+}
+.card__nome { font-size: 24px; font-weight: 800; line-height: 1.2; color: var(--preto); }
+
+.card__selo {
+  display: inline-block;
+  visibility: hidden;
+  align-self: flex-start;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--verde);
+  border-radius: 2px;
+}
+
+/* Espaço onde as informações serão inseridas */
+.card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 160px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 2px dashed var(--borda);
+  border-radius: 4px;
+}
+.card__vazio {
+  margin: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8a9892;
+}
+
+/* Selecionado */
+.card__radio:checked + .card__corpo {
+  border-color: var(--verde);
+  box-shadow: 0 0 0 3px rgba(0, 133, 68, 0.2);
+}
+.card__radio:checked + .card__corpo .card__selo { visibility: visible; }
+.card__radio:focus-visible + .card__corpo { outline: 3px solid var(--preto); outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .escolha { padding: 36px 0 48px; }
+  .cards { grid-template-columns: 1fr; }
+}

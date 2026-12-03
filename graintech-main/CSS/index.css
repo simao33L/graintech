@@ -1,0 +1,155 @@
+/* =========================================================================
+   GRAINTECH — CSS/index.css
+   Página inicial simples. Paleta Cargill: verde #008544 + preto/neutros.
+   ========================================================================= */
+
+:root {
+  --verde: #008544;
+  --verde-escuro: #006b37;
+  --verde-claro: #eaf4ee;
+  --preto: #0a0c0b;
+  --texto: #1d2522;
+  --texto-2: #55625d;
+  --borda: #d9e1dd;
+  --fundo: #ffffff;
+  --fundo-alt: #f3f6f4;
+  --fonte: "Montserrat", "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-decoration: none; }
+
+.container { width: min(1120px, 92%); margin: 0 auto; }
+
+:focus-visible { outline: 3px solid var(--verde); outline-offset: 3px; }
+
+/* Cabeçalho */
+.cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--preto);
+  border-bottom: 4px solid var(--verde);
+}
+.cabecalho__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 72px;
+}
+
+.marca { display: flex; align-items: center; gap: 12px; color: #fff; }
+.marca__simbolo {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  font-weight: 800;
+  font-size: 20px;
+  background: var(--verde);
+  border-radius: 4px;
+}
+.marca__nome { font-size: 20px; font-weight: 500; }
+.marca__nome strong { font-weight: 800; color: #2fbf7c; }
+
+.menu { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.menu__link {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c9d3ce;
+  border-radius: 4px;
+  transition: color 160ms ease, background 160ms ease;
+}
+.menu__link:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.menu__link--ativo { color: #fff; }
+.menu__link--botao { color: #fff; background: var(--verde); }
+.menu__link--botao:hover { background: var(--verde-escuro); }
+
+/* Blocos: texto à esquerda, imagem à direita */
+.bloco { padding: 72px 0; }
+.bloco--alt { background: var(--fundo-alt); }
+
+.bloco__grade {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 56px;
+}
+
+.bloco__texto { display: flex; flex-direction: column; gap: 18px; }
+.bloco__texto p { color: var(--texto-2); }
+.bloco__texto strong { color: var(--texto); }
+
+.etiqueta {
+  align-self: flex-start;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--verde-escuro);
+  background: var(--verde-claro);
+  border-left: 3px solid var(--verde);
+}
+
+.bloco__titulo {
+  font-size: clamp(32px, 4.5vw, 48px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--preto);
+}
+
+.bloco__imagem {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--fundo);
+}
+.bloco__imagem img { display: block; width: 100%; height: auto; }
+
+/* Números da demanda */
+.numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.numeros li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-top: 3px solid var(--verde);
+  border-radius: 4px;
+}
+.numeros strong { font-size: 20px; font-weight: 800; color: var(--preto); }
+.numeros span { font-size: 12px; font-weight: 600; color: var(--texto-2); line-height: 1.3; }
+
+/* Rodapé */
+.rodape { padding: 28px 0; font-size: 13px; color: #c9d3ce; background: var(--preto); }
+.rodape__barra { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.rodape__link { font-weight: 700; color: #2fbf7c; }
+.rodape__link:hover { text-decoration: underline; }
+
+/* Responsivo */
+@media (max-width: 860px) {
+  .bloco { padding: 48px 0; }
+  .bloco__grade { grid-template-columns: 1fr; gap: 28px; }
+}
+@media (max-width: 480px) {
+  .numeros { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

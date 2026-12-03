@@ -202,7 +202,7 @@
         </label>
       </div>
 
-      <!-- Resumo da seleção atual (JS atualiza o texto de #material-selecionado) -->
+      <!-- Resumo da seleção atual (js/operador.js atualiza #material-selecionado) -->
       <p class="selecao__resumo" id="resumo-selecao" aria-live="polite">
         <span class="rotulo">Material selecionado</span>
         <strong class="selecao__valor" id="material-selecionado" data-material="nenhum">Nenhum</strong>
@@ -216,7 +216,7 @@
     <section class="modulo modulo--referencia" id="referencia-elevador" aria-labelledby="referencia-titulo">
       <header class="modulo__cabecalho">
         <h2 class="modulo__titulo" id="referencia-titulo"><span class="modulo__etapa">REF</span> Capacidade do Elevador 332</h2>
-        <span class="etiqueta">Documentação inicial</span>
+        <span class="etiqueta">Dados_Cargill.pdf</span>
       </header>
 
       <div class="escala" role="img" aria-label="Escala de capacidade de 0 a 100 toneladas por hora, com faixa atual de 70 a 75, meta mínima de 90 e capacidade de projeto de 100">
@@ -276,109 +276,137 @@
         <p class="informacoes__vazio-texto">Selecione uma opção ao lado para exibir os indicadores.</p>
       </div>
 
-      <!-- Conteúdo: visível após a seleção -->
+      <!-- Conteúdo: visível após a seleção. Tudo aqui é preenchido por js/operador.js
+           a partir de window.DADOS_MATERIAIS (js/dados-materiais.js). -->
       <div class="informacoes__conteudo" id="indicadores-material">
 
-        <!-- Indicadores numéricos -->
+        <!-- Indicadores numéricos: [data-campo] valor | unidade | nota | status -->
         <article class="indicador indicador--numerico" id="ind-umidade" data-indicador="umidade">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-gota"/></svg>
             <h3 class="indicador__nome">Umidade</h3>
           </header>
           <p class="indicador__leitura"><span class="indicador__valor" data-campo="valor" data-vazio="true">—</span><span class="indicador__unidade" data-campo="unidade"></span></p>
+          <p class="indicador__nota" data-campo="nota"></p>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <article class="indicador indicador--numerico" id="ind-granulometria" data-indicador="granulometria">
+        <article class="indicador indicador--numerico" id="ind-densidade" data-indicador="densidade">
+          <header class="indicador__topo">
+            <svg class="icone" aria-hidden="true"><use href="#i-densidade"/></svg>
+            <h3 class="indicador__nome">Densidade</h3>
+          </header>
+          <p class="indicador__leitura"><span class="indicador__valor" data-campo="valor" data-vazio="true">—</span><span class="indicador__unidade" data-campo="unidade"></span></p>
+          <p class="indicador__nota" data-campo="nota"></p>
+          <p class="indicador__status" data-campo="status">Aguardando dados</p>
+        </article>
+
+        <article class="indicador indicador--numerico" id="ind-capacidade" data-indicador="capacidade-efetiva" data-situacao="indefinida">
+          <header class="indicador__topo">
+            <svg class="icone" aria-hidden="true"><use href="#i-metricas"/></svg>
+            <h3 class="indicador__nome">Capacidade efetiva</h3>
+          </header>
+          <p class="indicador__leitura"><span class="indicador__valor" data-campo="valor" data-vazio="true">—</span><span class="indicador__unidade" data-campo="unidade"></span></p>
+          <p class="indicador__nota" data-campo="nota"></p>
+          <p class="indicador__status" data-campo="status">Aguardando dados</p>
+        </article>
+
+        <!-- Indicadores em lista: [data-lista="itens"] recebe <li class="item"> gerados pelo JS -->
+        <article class="indicador indicador--lista" id="ind-granulometria" data-indicador="granulometria">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-grao"/></svg>
             <h3 class="indicador__nome">Granulometria</h3>
           </header>
-          <p class="indicador__leitura"><span class="indicador__valor" data-campo="valor" data-vazio="true">—</span><span class="indicador__unidade" data-campo="unidade"></span></p>
+          <ul class="indicador__itens" data-lista="itens"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <article class="indicador indicador--numerico" id="ind-densidade" data-indicador="densidade-aparente">
-          <header class="indicador__topo">
-            <svg class="icone" aria-hidden="true"><use href="#i-densidade"/></svg>
-            <h3 class="indicador__nome">Densidade aparente</h3>
-          </header>
-          <p class="indicador__leitura"><span class="indicador__valor" data-campo="valor" data-vazio="true">—</span><span class="indicador__unidade" data-campo="unidade"></span></p>
-          <p class="indicador__status" data-campo="status">Aguardando dados</p>
-        </article>
-
-        <!-- Indicadores descritivos -->
-        <article class="indicador indicador--texto" id="ind-fisicas" data-indicador="caracteristicas-fisicas">
+        <article class="indicador indicador--lista" id="ind-fisicas" data-indicador="caracteristicas-fisicas">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-fisica"/></svg>
             <h3 class="indicador__nome">Características físicas</h3>
           </header>
-          <p class="indicador__texto" data-campo="texto" data-vazio="true">Informação a definir</p>
+          <ul class="indicador__itens" data-lista="itens"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <article class="indicador indicador--texto" id="ind-comportamento" data-indicador="comportamento-transporte">
+        <article class="indicador indicador--lista" id="ind-comportamento" data-indicador="comportamento-transporte">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-transporte"/></svg>
             <h3 class="indicador__nome">Comportamento no transporte</h3>
           </header>
-          <p class="indicador__texto" data-campo="texto" data-vazio="true">Informação a definir</p>
+          <ul class="indicador__itens" data-lista="itens"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <article class="indicador indicador--texto" id="ind-processo" data-indicador="processo">
+        <article class="indicador indicador--lista indicador--larga" id="ind-processo" data-indicador="processo">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-processo"/></svg>
-            <h3 class="indicador__nome">Informações do processo</h3>
+            <h3 class="indicador__nome">Informações do processo (Elevador 332)</h3>
           </header>
-          <p class="indicador__texto" data-campo="texto" data-vazio="true">Informação a definir</p>
+          <ul class="indicador__itens" data-lista="itens"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <article class="indicador indicador--texto indicador--alerta" id="ind-impactos" data-indicador="impactos-elevador">
+        <article class="indicador indicador--lista indicador--alerta" id="ind-impactos" data-indicador="impactos-elevador">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-impacto"/></svg>
             <h3 class="indicador__nome">Impactos no elevador</h3>
           </header>
-          <p class="indicador__texto" data-campo="texto" data-vazio="true">Informação a definir</p>
+          <ul class="indicador__itens" data-lista="itens"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
 
-        <!-- Métricas operacionais: lista que o JS pode renderizar com N itens -->
+        <!-- Métricas operacionais: <li class="metrica"> gerados pelo JS -->
         <article class="indicador indicador--metricas" id="ind-metricas" data-indicador="metricas-operacionais">
           <header class="indicador__topo">
             <svg class="icone" aria-hidden="true"><use href="#i-metricas"/></svg>
             <h3 class="indicador__nome">Métricas operacionais</h3>
           </header>
-          <ul class="metricas" id="lista-metricas" data-lista="metricas">
-            <li class="metrica" data-vazio="true">
-              <span class="metrica__nome" data-campo="nome">Métrica a definir</span>
-              <span class="metrica__valor" data-campo="valor">—</span>
-            </li>
-            <li class="metrica" data-vazio="true">
-              <span class="metrica__nome" data-campo="nome">Métrica a definir</span>
-              <span class="metrica__valor" data-campo="valor">—</span>
-            </li>
-            <li class="metrica" data-vazio="true">
-              <span class="metrica__nome" data-campo="nome">Métrica a definir</span>
-              <span class="metrica__valor" data-campo="valor">—</span>
-            </li>
-          </ul>
+          <ul class="metricas" id="lista-metricas" data-lista="metricas"></ul>
           <p class="indicador__status" data-campo="status">Aguardando dados</p>
         </article>
       </div>
     </section>
 
     <!-- ===================================================================
+         PONTOS CRÍTICOS DO PROCESSO
+         Texto do documento Dados_Cargill.pdf (não depende do material).
+         =================================================================== -->
+    <section class="modulo modulo--criticos" id="pontos-criticos" aria-labelledby="criticos-titulo">
+      <header class="modulo__cabecalho">
+        <h2 class="modulo__titulo" id="criticos-titulo"><span class="modulo__etapa">!</span> Pontos críticos</h2>
+        <span class="etiqueta">Dados_Cargill.pdf</span>
+      </header>
+      <div class="criticos__lista" id="lista-pontos-criticos">
+        <article class="critico" data-ponto="alimentacao">
+          <h3 class="critico__titulo"><svg class="icone" aria-hidden="true"><use href="#i-processo"/></svg> Regularidade da alimentação</h3>
+          <p class="critico__texto">Vazão atual constante de 70 t/h de farelo moído, por conta da capacidade do elevador. Estabelecer uma alimentação compatível com a capacidade necessária e propor monitoramento da vazão.</p>
+          <p class="critico__texto">Há variação da quantidade de material fornecida entre os dois farelos.</p>
+        </article>
+        <article class="critico" data-ponto="escoamento">
+          <h3 class="critico__titulo"><svg class="icone" aria-hidden="true"><use href="#i-transporte"/></svg> Escoamento do material</h3>
+          <p class="critico__texto">Evitar condições de armazenamento que favoreçam a formação de aglomerados.</p>
+          <p class="critico__texto">Investigar pontos de acúmulo e aderência às superfícies.</p>
+        </article>
+        <article class="critico" data-ponto="descarga">
+          <h3 class="critico__titulo"><svg class="icone" aria-hidden="true"><use href="#i-gota"/></svg> Eficiência da descarga</h3>
+          <p class="critico__texto">Tentar diminuir a umidade.</p>
+          <p class="critico__pergunta"><span class="rotulo">Em aberto</span> Há algum sistema de controle automático da vazão e dispositivo para evitar obstruções?</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================
          4. COMPARATIVO ENTRE OS MATERIAIS
-         Estrutura pronta; células com "—" até o JS preencher.
+         Linhas geradas pelo JS a partir dos dados do PDF.
          O JS pode marcar a coluna do material selecionado com
          data-selecionado="true" nos <th> e <td> correspondentes.
          =================================================================== -->
     <section class="modulo modulo--comparativo" id="comparativo-materiais" aria-labelledby="comparativo-titulo">
       <header class="modulo__cabecalho">
         <h2 class="modulo__titulo" id="comparativo-titulo"><span class="modulo__etapa">03</span> Comparativo entre materiais</h2>
-        <span class="etiqueta etiqueta--pendente">Dados pendentes</span>
+        <span class="etiqueta etiqueta--pendente" id="comparativo-status">Dados pendentes</span>
       </header>
 
       <div class="tabela-rolagem">
@@ -393,40 +421,11 @@
               <th scope="col" class="comparativo__col comparativo__col--peletizado" data-material="farelo-peletizado">
                 <span class="comparativo__letra">B</span> Farelo peletizado
               </th>
+              <th scope="col" class="comparativo__origem">Origem</th>
             </tr>
           </thead>
-          <tbody>
-            <tr data-parametro="umidade">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-gota"/></svg> Umidade</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-            <tr data-parametro="caracteristicas-fisicas">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-fisica"/></svg> Características físicas</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-            <tr data-parametro="granulometria">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-grao"/></svg> Granulometria</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-            <tr data-parametro="densidade-aparente">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-densidade"/></svg> Densidade aparente</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-            <tr data-parametro="comportamento-transporte">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-transporte"/></svg> Comportamento no transporte</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-            <tr data-parametro="impactos-elevador">
-              <th scope="row"><svg class="icone" aria-hidden="true"><use href="#i-impacto"/></svg> Impactos no elevador</th>
-              <td data-material="farelo-moido" data-vazio="true">—</td>
-              <td data-material="farelo-peletizado" data-vazio="true">—</td>
-            </tr>
-          </tbody>
+          <!-- Linhas geradas por js/operador.js (um <tr> por parâmetro de DADOS_MATERIAIS.parametros) -->
+          <tbody id="comparativo-corpo"></tbody>
         </table>
       </div>
     </section>
@@ -445,7 +444,7 @@
     </ul>
 
     <nav class="rodape__nav" aria-label="Navegação do Graintech">
-      <a class="nav__link" href="../index.html">
+      <a class="nav__link" href="index.html">
         <svg class="icone" aria-hidden="true"><use href="#i-casa"/></svg>
         Início
       </a>
@@ -456,7 +455,7 @@
     </nav>
   </footer>
 
-  <!-- Dados dos materiais (preenchido posteriormente) e lógica da página -->
+  <!-- Dados do PDF da Cargill e lógica da página (dados primeiro) -->
   <script src="js/dados-materiais.js"></script>
   <script src="js/operador.js"></script>
 </body>
